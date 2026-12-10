@@ -306,6 +306,7 @@
         <div class="tab" data-tab="servicecall">Service Call</div>
         <div class="tab" data-tab="companyinfo">Company Info</div>
         <div class="tab" data-tab="timeeffort">Time Effort</div>
+        <div class="tab" data-tab="measurements">Measurements</div>
         <div class="tab" data-tab="attachment">Attachments</div>
         <div class="tab" data-tab="udo">UDO</div>
         <div class="tab" data-tab="udoquery">UDO Query</div>
@@ -429,6 +430,101 @@
             <p style="font-size: 11px; color: #666; margin-top: 8px;">
                 Omit "id" to create new, include "id" to update existing. Time Efforts track work time, breaks, and are associated with tasks and objects.
             </p>
+        </div>
+    </div>
+
+    <!-- Measurements Tab -->
+    <div id="tab-measurements" class="tab-content">
+        <div class="card">
+            <h2>Measuring Points of an Activity</h2>
+            <div class="input-group">
+                <label for="mpaObjectId">Activity ID</label>
+                <input type="text" id="mpaObjectId" placeholder="Enter activity GUID...">
+            </div>
+            <div class="button-row">
+                <button id="btnMpaGetByObject">Get Assignments</button>
+            </div>
+            <div id="mpaList" style="display: none; margin-top: 8px;"></div>
+            <p style="font-size: 11px; color: #666; margin-top: 8px;">
+                Lists the measuring points assigned to the activity (MEASURING_POINT_ASSIGNMENT_GET_BY_OBJECT). Tap "Use" to load a measuring point and prefill the reading form below.
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>Get Measuring Point Assignment</h2>
+            <div class="input-group">
+                <label for="mpaId">Assignment ID</label>
+                <input type="text" id="mpaId" placeholder="Enter assignment GUID...">
+            </div>
+            <div class="button-row">
+                <button id="btnMpaGet">Get Assignment</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Get Measuring Point</h2>
+            <div class="input-group">
+                <label for="mpId">Measuring Point ID</label>
+                <input type="text" id="mpId" placeholder="Enter measuring point GUID...">
+            </div>
+            <div class="button-row">
+                <button id="btnMpGet">Get Measuring Point</button>
+                <button id="btnMpReadings" class="secondary">Get Readings</button>
+            </div>
+            <div class="input-group">
+                <label for="mpReadingsLimit">Readings limit (1-100)</label>
+                <input type="number" id="mpReadingsLimit" value="20" min="1" max="100" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div id="mpSummary" style="display: none; padding: 8px; background: #f0f7ff; border-radius: 4px; font-size: 12px;"></div>
+            <p style="font-size: 11px; color: #666; margin-top: 8px;">
+                Measuring points are read-only master data from S/4HANA. "Get Readings" returns the completed readings, newest first (MEASUREMENT_READING_GET_BY_MEASURING_POINT).
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>Record Measurement Reading</h2>
+            <div class="input-group">
+                <label for="mrMeasuringPointId">Measuring Point ID (required)</label>
+                <input type="text" id="mrMeasuringPointId" placeholder="Enter measuring point GUID...">
+            </div>
+            <div class="input-group">
+                <label for="mrAssignmentId">Assignment ID (optional – links the reading to the activity)</label>
+                <input type="text" id="mrAssignmentId" placeholder="Enter assignment GUID...">
+            </div>
+            <div class="input-group" id="mrReadingGroup">
+                <label for="mrReading">Reading</label>
+                <input type="text" id="mrReading" inputmode="decimal" placeholder="e.g. 4.25">
+            </div>
+            <div class="input-group" id="mrValuationCodeGroup">
+                <label for="mrValuationCode">Valuation Code</label>
+                <input type="text" id="mrValuationCode" placeholder="e.g. OK">
+            </div>
+            <div class="input-group">
+                <label for="mrReadingDateTime">Reading date/time (optional, defaults to now)</label>
+                <input type="datetime-local" id="mrReadingDateTime" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div class="input-group">
+                <label for="mrRemarks">Remarks (optional)</label>
+                <input type="text" id="mrRemarks" placeholder="Enter remarks...">
+            </div>
+            <div class="button-row">
+                <button id="btnMrSave">Save Reading</button>
+                <button id="btnMrClear" class="secondary">Clear</button>
+            </div>
+            <p style="font-size: 11px; color: #666; margin-top: 8px;">
+                Creates a reading (MEASUREMENT_READING_SAVE). Readings cannot be edited after creation. Unit, target value and reading type are copied from the measuring point by the app. Points with "isValuationCodeSufficient" need a valuation code; all others need a numeric reading. Threshold warnings are returned in "warning".
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>Get Measurement Reading</h2>
+            <div class="input-group">
+                <label for="mrId">Reading ID</label>
+                <input type="text" id="mrId" placeholder="Enter reading GUID...">
+            </div>
+            <div class="button-row">
+                <button id="btnMrGet">Get Reading</button>
+            </div>
         </div>
     </div>
 
@@ -1480,6 +1576,39 @@
                 return response.payload?.timeEfforts || [];
             }
 
+            // Measurement methods
+
+            async getMeasuringPoint(id) {
+                const response = await this.sendRequest('MEASURING_POINT_GET', { id });
+                return response.payload;
+            }
+
+            async getMeasuringPointAssignment(id) {
+                const response = await this.sendRequest('MEASURING_POINT_ASSIGNMENT_GET', { id });
+                return response.payload;
+            }
+
+            async getMeasuringPointAssignmentsByObject(objectId, objectType) {
+                const response = await this.sendRequest('MEASURING_POINT_ASSIGNMENT_GET_BY_OBJECT', { objectId, objectType });
+                return response.payload;
+            }
+
+            async getMeasurementReading(id) {
+                const response = await this.sendRequest('MEASUREMENT_READING_GET', { id });
+                return response.payload;
+            }
+
+            async getMeasurementReadingsByMeasuringPoint(measuringPointId, limit) {
+                const response = await this.sendRequest('MEASUREMENT_READING_GET_BY_MEASURING_POINT', { measuringPointId, limit });
+                return response.payload;
+            }
+
+            async saveMeasurementReading(readingData) {
+                debugLog('API', 'saveMeasurementReading sending', { keys: Object.keys(readingData) });
+                const response = await this.sendRequest('MEASUREMENT_READING_SAVE', readingData);
+                return response.payload;
+            }
+
             // UDO Value Query method
             async queryUdoValues(queryParams) {
                 debugLog('API', 'queryUdoValues called', queryParams);
@@ -2238,6 +2367,215 @@
         document.getElementById('btnClearTimeEffort').addEventListener('click', () => {
             document.getElementById('timeEffortData').value = '';
             document.getElementById('timeEffortId').value = '';
+        });
+
+        // ===========================================
+        // Measurement Handlers
+        // ===========================================
+
+        // Shows only the input the measuring point needs: a valuation code or a numeric reading.
+        function applyMeasuringPointToForm(measuringPoint) {
+            const needsValuationCode = measuringPoint.isValuationCodeSufficient === true;
+            document.getElementById('mrMeasuringPointId').value = measuringPoint.id || '';
+            document.getElementById('mrReadingGroup').style.display = needsValuationCode ? 'none' : 'block';
+            document.getElementById('mrValuationCodeGroup').style.display = needsValuationCode ? 'block' : 'none';
+
+            const unit = measuringPoint.unit ? ` (${measuringPoint.unit})` : '';
+            document.querySelector('label[for="mrReading"]').textContent = `Reading${unit}`;
+
+            const summary = document.getElementById('mpSummary');
+            summary.style.display = 'block';
+            summary.textContent =
+                `${measuringPoint.description || 'Measuring point'} — ` +
+                (needsValuationCode
+                    ? `valuation code required (code group: ${measuringPoint.codeGroup || '–'})`
+                    : `numeric reading${unit}, ${measuringPoint.decimalPlaces ?? 0} decimal places` +
+                      (measuringPoint.minThreshold != null ? `, min ${measuringPoint.minThreshold}` : '') +
+                      (measuringPoint.maxThreshold != null ? `, max ${measuringPoint.maxThreshold}` : ''));
+        }
+
+        async function loadMeasuringPoint(measuringPointId, assignmentId) {
+            const measuringPoint = await bridge.getMeasuringPoint(measuringPointId);
+            document.getElementById('mpId').value = measuringPointId;
+            document.getElementById('mrAssignmentId').value = assignmentId || '';
+            applyMeasuringPointToForm(measuringPoint);
+            return measuringPoint;
+        }
+
+        function renderAssignmentList(assignments) {
+            const container = document.getElementById('mpaList');
+            container.innerHTML = '';
+            container.style.display = 'block';
+
+            if (assignments.length === 0) {
+                container.textContent = 'No measuring points assigned to this activity.';
+                return;
+            }
+
+            for (const assignment of assignments) {
+                const row = document.createElement('div');
+                row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 6px; background: #f0f0f0; border-radius: 4px; margin-bottom: 4px; font-size: 11px;';
+
+                const label = document.createElement('span');
+                label.style.cssText = 'font-family: Monaco, Menlo, monospace; word-break: break-all;';
+                label.textContent = assignment.measuringPointId;
+
+                const useButton = document.createElement('button');
+                useButton.className = 'secondary';
+                useButton.style.cssText = 'padding: 4px 10px; font-size: 12px; margin-left: 8px;';
+                useButton.textContent = 'Use';
+                useButton.addEventListener('click', async () => {
+                    try {
+                        const measuringPoint = await loadMeasuringPoint(assignment.measuringPointId, assignment.id);
+                        displayResponse(measuringPoint);
+                    } catch (error) {
+                        displayResponse(error, true);
+                    }
+                });
+
+                row.appendChild(label);
+                row.appendChild(useButton);
+                container.appendChild(row);
+            }
+        }
+
+        document.getElementById('btnMpaGetByObject').addEventListener('click', async () => {
+            const objectId = document.getElementById('mpaObjectId').value.trim();
+            if (!objectId) {
+                displayResponse({ error: 'Please enter an Activity ID' }, true);
+                return;
+            }
+
+            try {
+                const result = await bridge.getMeasuringPointAssignmentsByObject(objectId, 'ACTIVITY');
+                renderAssignmentList(result?.measuringPointAssignments || []);
+                displayResponse(result);
+            } catch (error) {
+                displayResponse(error, true);
+            }
+        });
+
+        document.getElementById('btnMpaGet').addEventListener('click', async () => {
+            const id = document.getElementById('mpaId').value.trim();
+            if (!id) {
+                displayResponse({ error: 'Please enter an Assignment ID' }, true);
+                return;
+            }
+
+            try {
+                displayResponse(await bridge.getMeasuringPointAssignment(id));
+            } catch (error) {
+                displayResponse(error, true);
+            }
+        });
+
+        document.getElementById('btnMpGet').addEventListener('click', async () => {
+            const id = document.getElementById('mpId').value.trim();
+            if (!id) {
+                displayResponse({ error: 'Please enter a Measuring Point ID' }, true);
+                return;
+            }
+
+            try {
+                displayResponse(await loadMeasuringPoint(id, document.getElementById('mrAssignmentId').value.trim()));
+            } catch (error) {
+                displayResponse(error, true);
+            }
+        });
+
+        document.getElementById('btnMpReadings').addEventListener('click', async () => {
+            const id = document.getElementById('mpId').value.trim();
+            if (!id) {
+                displayResponse({ error: 'Please enter a Measuring Point ID' }, true);
+                return;
+            }
+            const limit = parseInt(document.getElementById('mpReadingsLimit').value, 10) || 20;
+
+            try {
+                displayResponse(await bridge.getMeasurementReadingsByMeasuringPoint(id, limit));
+            } catch (error) {
+                displayResponse(error, true);
+            }
+        });
+
+        // Builds the SAVE payload from the form, sending only the fields that were filled in.
+        function buildReadingPayload() {
+            const payload = {
+                measuringPointId: document.getElementById('mrMeasuringPointId').value.trim()
+            };
+
+            const assignmentId = document.getElementById('mrAssignmentId').value.trim();
+            if (assignmentId) {
+                payload.assignmentId = assignmentId;
+            }
+
+            const readingGroupVisible = document.getElementById('mrReadingGroup').style.display !== 'none';
+            const readingText = document.getElementById('mrReading').value.trim().replace(',', '.');
+            if (readingGroupVisible && readingText) {
+                payload.reading = Number(readingText);
+            }
+
+            const valuationGroupVisible = document.getElementById('mrValuationCodeGroup').style.display !== 'none';
+            const valuationCode = document.getElementById('mrValuationCode').value.trim();
+            if (valuationGroupVisible && valuationCode) {
+                payload.valuationCode = valuationCode;
+            }
+
+            const localDateTime = document.getElementById('mrReadingDateTime').value;
+            if (localDateTime) {
+                payload.readingDateTime = new Date(localDateTime).toISOString().replace(/\.\d{3}Z$/, 'Z');
+            }
+
+            const remarks = document.getElementById('mrRemarks').value.trim();
+            if (remarks) {
+                payload.remarks = remarks;
+            }
+
+            return payload;
+        }
+
+        document.getElementById('btnMrSave').addEventListener('click', async () => {
+            const payload = buildReadingPayload();
+            if (!payload.measuringPointId) {
+                displayResponse({ error: 'Please enter a Measuring Point ID' }, true);
+                return;
+            }
+            if (payload.reading !== undefined && Number.isNaN(payload.reading)) {
+                displayResponse({ error: 'Reading must be a number' }, true);
+                return;
+            }
+
+            try {
+                const result = await bridge.saveMeasurementReading(payload);
+                document.getElementById('mrId').value = result?.id || '';
+                displayResponse(result);
+            } catch (error) {
+                displayResponse(error, true);
+            }
+        });
+
+        document.getElementById('btnMrClear').addEventListener('click', () => {
+            for (const id of ['mrMeasuringPointId', 'mrAssignmentId', 'mrReading', 'mrValuationCode', 'mrReadingDateTime', 'mrRemarks']) {
+                document.getElementById(id).value = '';
+            }
+            document.getElementById('mrReadingGroup').style.display = 'block';
+            document.getElementById('mrValuationCodeGroup').style.display = 'block';
+            document.querySelector('label[for="mrReading"]').textContent = 'Reading';
+            document.getElementById('mpSummary').style.display = 'none';
+        });
+
+        document.getElementById('btnMrGet').addEventListener('click', async () => {
+            const id = document.getElementById('mrId').value.trim();
+            if (!id) {
+                displayResponse({ error: 'Please enter a Reading ID' }, true);
+                return;
+            }
+
+            try {
+                displayResponse(await bridge.getMeasurementReading(id));
+            } catch (error) {
+                displayResponse(error, true);
+            }
         });
 
         // ===========================================
