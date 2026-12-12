@@ -517,6 +517,26 @@
         </div>
 
         <div class="card">
+            <h2>Save Measurement Reading (JSON)</h2>
+            <div class="input-group">
+                <label for="mrJsonData">Measurement Reading Data (JSON)</label>
+                <textarea id="mrJsonData" rows="10" placeholder="Enter measurement reading JSON...">{
+  "measuringPointId": "measuring-point-guid-here",
+  "reading": 4.25,
+  "remarks": "Created from test PWA"
+}</textarea>
+            </div>
+            <div class="button-row">
+                <button id="btnMrJsonSave">Save Reading</button>
+                <button id="btnLoadMrSample" class="secondary">Load Sample</button>
+                <button id="btnClearMrJson" class="secondary">Clear</button>
+            </div>
+            <p style="font-size: 11px; color: #666; margin-top: 8px;">
+                Sends the JSON as-is with MEASUREMENT_READING_SAVE. Required: "measuringPointId", plus "reading" (number) or "valuationCode" (for valuation-code points). Optional: "assignmentId", "readingDateTime" (ISO 8601), "remarks", "documentText". "id" is not allowed — readings can only be created. Read-only fields such as "unit" or "targetValue" are ignored.
+            </p>
+        </div>
+
+        <div class="card">
             <h2>Get Measurement Reading</h2>
             <div class="input-group">
                 <label for="mrId">Reading ID</label>
@@ -2562,6 +2582,52 @@
             document.getElementById('mrValuationCodeGroup').style.display = 'block';
             document.querySelector('label[for="mrReading"]').textContent = 'Reading';
             document.getElementById('mpSummary').style.display = 'none';
+        });
+
+        document.getElementById('btnMrJsonSave').addEventListener('click', async () => {
+            const readingDataStr = document.getElementById('mrJsonData').value.trim();
+            if (!readingDataStr) {
+                displayResponse({ error: 'Please enter Measurement Reading data' }, true);
+                return;
+            }
+
+            let readingData;
+            try {
+                readingData = JSON.parse(readingDataStr);
+            } catch (e) {
+                displayResponse({ error: 'Invalid JSON: ' + e.message }, true);
+                return;
+            }
+
+            try {
+                const result = await bridge.saveMeasurementReading(readingData);
+                document.getElementById('mrId').value = result?.id || '';
+                displayResponse(result);
+            } catch (error) {
+                displayResponse(error, true);
+            }
+        });
+
+        // Prefills the sample with the IDs already chosen in the form above, when there are any.
+        document.getElementById('btnLoadMrSample').addEventListener('click', () => {
+            const measuringPointId = document.getElementById('mrMeasuringPointId').value.trim();
+            const assignmentId = document.getElementById('mrAssignmentId').value.trim();
+
+            const sample = {
+                measuringPointId: measuringPointId || 'measuring-point-guid-here'
+            };
+            if (assignmentId) {
+                sample.assignmentId = assignmentId;
+            }
+            sample.reading = 4.25;
+            sample.readingDateTime = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+            sample.remarks = 'Created from test PWA at ' + new Date().toISOString();
+
+            document.getElementById('mrJsonData').value = JSON.stringify(sample, null, 2);
+        });
+
+        document.getElementById('btnClearMrJson').addEventListener('click', () => {
+            document.getElementById('mrJsonData').value = '';
         });
 
         document.getElementById('btnMrGet').addEventListener('click', async () => {
