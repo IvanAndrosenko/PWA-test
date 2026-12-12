@@ -776,6 +776,26 @@
         </div>
 
         <div class="card">
+            <h2>Update Attachment (JSON)</h2>
+            <p style="font-size: 11px; color: #666; margin-bottom: 12px;">
+                Updates an existing attachment (ATTACHMENT_UPDATE) by field-level merge. Requires <code>id</code>. Only the fields you include are changed — everything else keeps its value. Omit <code>fileContent</code> to keep the existing file; include it (base64, max 20MB) to replace it. Do not change the file extension in <code>fileName</code>. "Get Attachment" above fills this box automatically (without <code>fileContent</code>).
+            </p>
+            <div class="input-group">
+                <label for="attachmentUpdateData">Attachment Data (JSON)</label>
+                <textarea id="attachmentUpdateData" rows="12" placeholder='{ "id": "...", "title": "...", "category": "..." }'></textarea>
+            </div>
+            <div class="input-group">
+                <label for="attachmentUpdateFile">Replace file (optional — adds fileContent)</label>
+                <input type="file" id="attachmentUpdateFile" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt">
+            </div>
+            <div class="button-row">
+                <button id="btnAttachmentUpdate">Update Attachment</button>
+                <button id="btnLoadAttachmentUpdateSample" class="secondary">Load Sample</button>
+                <button id="btnClearAttachmentUpdate" class="secondary">Clear</button>
+            </div>
+        </div>
+
+        <div class="card">
             <h2>Remove Attachment</h2>
             <div class="input-group">
                 <label for="attachmentRemoveId">Attachment ID</label>
@@ -1432,10 +1452,19 @@
                 return response.payload;
             }
 
+            async updateAttachment(attachmentData) {
+                debugLog('API', 'updateAttachment called', {
+                    id: attachmentData.id,
+                    keys: Object.keys(attachmentData)
+                });
+                const response = await this.sendRequest('ATTACHMENT_UPDATE', attachmentData);
+                return response.payload;
+            }
+
             async getAttachment(attachmentId, includeContent = false, downloadTimeoutMs = 30000) {
                 debugLog('API', `getAttachment called with id: ${attachmentId}, includeContent: ${includeContent}, timeout: ${downloadTimeoutMs}ms`);
-                const response = await this.sendRequest('ATTACHMENT_GET', { 
-                    attachmentId,
+                const response = await this.sendRequest('ATTACHMENT_GET', {
+                    id: attachmentId,
                     includeContent,
                     downloadTimeoutMs
                 });
@@ -2105,9 +2134,75 @@
             try {
                 const result = await bridge.getAttachment(attachmentId, includeContent, downloadTimeout);
                 displayResponse(result);
+                fillAttachmentUpdateForm(result);
             } catch (error) {
                 displayResponse(error, true);
             }
+        });
+
+        // GET and UPDATE use the same JSON shape, so the GET result can be edited and sent back.
+        // fileContent is left out so the stored file is kept unless a new one is chosen.
+        function fillAttachmentUpdateForm(attachment) {
+            if (!attachment) {
+                return;
+            }
+            const editable = Object.assign({}, attachment);
+            delete editable.fileContent;
+            document.getElementById('attachmentUpdateData').value = JSON.stringify(editable, null, 2);
+        }
+
+        document.getElementById('btnAttachmentUpdate').addEventListener('click', async () => {
+            const dataStr = document.getElementById('attachmentUpdateData').value.trim();
+            if (!dataStr) {
+                displayResponse({ error: 'Please enter Attachment data' }, true);
+                return;
+            }
+
+            let attachmentData;
+            try {
+                attachmentData = JSON.parse(dataStr);
+            } catch (e) {
+                displayResponse({ error: 'Invalid JSON: ' + e.message }, true);
+                return;
+            }
+
+            if (!attachmentData.id) {
+                displayResponse({ error: 'Missing required field: id. Use "Add Attachment" above to create a new attachment.' }, true);
+                return;
+            }
+
+            const replacementFile = document.getElementById('attachmentUpdateFile').files[0];
+            if (replacementFile) {
+                if (replacementFile.size > 20 * 1024 * 1024) {
+                    displayResponse({ error: 'File too large. Maximum size is 20MB.' }, true);
+                    return;
+                }
+                attachmentData.fileContent = await readFileAsBase64(replacementFile);
+            }
+
+            try {
+                const result = await bridge.updateAttachment(attachmentData);
+                displayResponse(result);
+            } catch (error) {
+                displayResponse(error, true);
+            }
+        });
+
+        document.getElementById('btnLoadAttachmentUpdateSample').addEventListener('click', () => {
+            const attachmentId = document.getElementById('attachmentId').value.trim()
+                || document.getElementById('attachmentRemoveId').value.trim();
+            const sample = {
+                id: attachmentId || 'attachment-guid-here',
+                title: 'Updated from test PWA',
+                category: 'DOCUMENTATION',
+                syncWithErp: true
+            };
+            document.getElementById('attachmentUpdateData').value = JSON.stringify(sample, null, 2);
+        });
+
+        document.getElementById('btnClearAttachmentUpdate').addEventListener('click', () => {
+            document.getElementById('attachmentUpdateData').value = '';
+            document.getElementById('attachmentUpdateFile').value = '';
         });
         
         // Remove Attachment
