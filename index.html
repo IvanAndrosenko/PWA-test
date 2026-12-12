@@ -520,10 +520,13 @@
             <h2>Save Measurement Reading (JSON)</h2>
             <div class="input-group">
                 <label for="mrJsonData">Measurement Reading Data (JSON)</label>
-                <textarea id="mrJsonData" rows="10" placeholder="Enter measurement reading JSON...">{
+                <textarea id="mrJsonData" rows="12" placeholder="Enter measurement reading JSON...">{
   "measuringPointId": "measuring-point-guid-here",
   "reading": 4.25,
-  "remarks": "Created from test PWA"
+  "valuationCode": "OK",
+  "readingDateTime": "2026-12-12T08:00:00Z",
+  "remarks": "Created from test PWA",
+  "documentText": "Optional note"
 }</textarea>
             </div>
             <div class="button-row">
@@ -532,7 +535,7 @@
                 <button id="btnClearMrJson" class="secondary">Clear</button>
             </div>
             <p style="font-size: 11px; color: #666; margin-top: 8px;">
-                Sends the JSON as-is with MEASUREMENT_READING_SAVE. Required: "measuringPointId", plus "reading" (number) or "valuationCode" (for valuation-code points). Optional: "assignmentId", "readingDateTime" (ISO 8601), "remarks", "documentText". "id" is not allowed — readings can only be created. Read-only fields such as "unit" or "targetValue" are ignored.
+                Sends the JSON as-is with MEASUREMENT_READING_SAVE. Required: "measuringPointId", plus "valuationCode" when the measuring point has "isValuationCodeSufficient": true, otherwise "reading" (number). "Load Sample" looks the measuring point up and fills in the right one. Optional: "assignmentId", "readingDateTime" (ISO 8601), "remarks", "documentText". "id" is not allowed — readings can only be created. Read-only fields such as "unit" or "targetValue" are ignored.
             </p>
         </div>
 
@@ -2609,9 +2612,39 @@
         });
 
         // Prefills the sample with the IDs already chosen in the form above, when there are any.
-        document.getElementById('btnLoadMrSample').addEventListener('click', () => {
-            const measuringPointId = document.getElementById('mrMeasuringPointId').value.trim();
+        // The value a sample should carry depends on the measuring point: a valuation code for
+        // valuation-code points, a number for all others.
+        function addValueFieldsToSample(sample, measuringPoint) {
+            if (!measuringPoint) {
+                sample.reading = 4.25;
+                sample.valuationCode = 'OK';
+                return;
+            }
+            if (measuringPoint.isValuationCodeSufficient === true) {
+                sample.valuationCode = 'OK';
+                return;
+            }
+            sample.reading = measuringPoint.targetValue ?? 4.25;
+        }
+
+        async function loadMeasuringPointForSample(measuringPointId) {
+            if (!measuringPointId) {
+                return null;
+            }
+            try {
+                return await bridge.getMeasuringPoint(measuringPointId);
+            } catch (error) {
+                debugLog('SAMPLE', 'Could not load measuring point for sample', error);
+                return null;
+            }
+        }
+
+        // Prefills the sample with the IDs already chosen in the form above, when there are any.
+        document.getElementById('btnLoadMrSample').addEventListener('click', async () => {
+            const measuringPointId = document.getElementById('mrMeasuringPointId').value.trim()
+                || document.getElementById('mpId').value.trim();
             const assignmentId = document.getElementById('mrAssignmentId').value.trim();
+            const measuringPoint = await loadMeasuringPointForSample(measuringPointId);
 
             const sample = {
                 measuringPointId: measuringPointId || 'measuring-point-guid-here'
@@ -2619,11 +2652,21 @@
             if (assignmentId) {
                 sample.assignmentId = assignmentId;
             }
-            sample.reading = 4.25;
+            addValueFieldsToSample(sample, measuringPoint);
             sample.readingDateTime = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
             sample.remarks = 'Created from test PWA at ' + new Date().toISOString();
+            sample.documentText = 'Optional note';
 
             document.getElementById('mrJsonData').value = JSON.stringify(sample, null, 2);
+
+            if (measuringPoint) {
+                displayResponse({
+                    sampleFor: measuringPoint.description || measuringPointId,
+                    needs: measuringPoint.isValuationCodeSufficient === true ? 'valuationCode' : 'reading',
+                    codeGroup: measuringPoint.codeGroup,
+                    unit: measuringPoint.unit
+                });
+            }
         });
 
         document.getElementById('btnClearMrJson').addEventListener('click', () => {
