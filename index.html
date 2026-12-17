@@ -295,6 +295,10 @@
             <span class="status-label">Raw Events: </span>
             <span id="rawEventCount" class="status-value">0</span>
         </span>
+        <div class="input-group" style="margin: 8px 0 0 0;">
+            <label for="bridgeApiKey">API Key (sent as "apiKey" in every message; leave empty if the web container has none)</label>
+            <input type="password" id="bridgeApiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the web container's API key...">
+        </div>
     </div>
 
     <!-- Tabs -->
@@ -1225,11 +1229,19 @@
                         payload: payload
                     };
 
-                    this.logEntry('request', command, message);
+                    // Web containers with an API key reject every message without it (bridge spec 8.2).
+                    const apiKey = currentApiKey();
+                    if (apiKey) {
+                        message.apiKey = apiKey;
+                    }
+
+                    // Logged without the key, so it never shows up in the Log or Debug tabs.
+                    const loggedMessage = message.apiKey ? Object.assign({}, message, { apiKey: '***' }) : message;
+                    this.logEntry('request', command, loggedMessage);
 
                     try {
                         const messageJson = JSON.stringify(message);
-                        debugLog('REQUEST', `Sending to fsmHost.postMessage (${messageJson.length} chars)`, messageJson.substring(0, 200));
+                        debugLog('REQUEST', `Sending to fsmHost.postMessage (${messageJson.length} chars)`, JSON.stringify(loggedMessage).substring(0, 200));
                         window.fsmHost.postMessage(messageJson);
                         debugLog('REQUEST', 'postMessage completed successfully');
                     } catch (e) {
@@ -1694,6 +1706,30 @@
         const bridge = new FsmBridge();
 
         // Update bridge status
+        // The key is kept in this browser only, never in the page source, because the page is public.
+        const API_KEY_STORAGE_KEY = 'fsmBridgeApiKey';
+
+        function currentApiKey() {
+            const input = document.getElementById('bridgeApiKey');
+            return input ? input.value.trim() : '';
+        }
+
+        function setupApiKeyField() {
+            const input = document.getElementById('bridgeApiKey');
+            try {
+                input.value = localStorage.getItem(API_KEY_STORAGE_KEY) || '';
+            } catch (e) {
+                debugLog('API_KEY', 'localStorage not available', e.message);
+            }
+            input.addEventListener('change', () => {
+                try {
+                    localStorage.setItem(API_KEY_STORAGE_KEY, currentApiKey());
+                } catch (e) {
+                    debugLog('API_KEY', 'Could not save API key', e.message);
+                }
+            });
+        }
+
         function updateBridgeStatus() {
             const statusEl = document.getElementById('bridgeStatus');
             if (bridge.isAvailable) {
@@ -3000,6 +3036,7 @@ End of file.`;
         // Initialize
         // ===========================================
 
+        setupApiKeyField();
         updateBridgeStatus();
         updateLogDisplay();
 
